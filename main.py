@@ -21,10 +21,14 @@ def is_brace_outside_string(line, brace_char):
     return False
 
 
-def process_script_lines(lines):
-    processed_lines = []
+def space_pad(level):
+    indent_length = 4
+    return ' ' * (level if level >= 0 else 0) * indent_length
+
+def process_script_lines(lines : list[str]):
+    processed_lines : list[str] = []
     in_script = False
-    indent_stack = []
+    indent_level : int = 0
 
     for line in lines:
         original_line = line.rstrip('\n')
@@ -33,60 +37,66 @@ def process_script_lines(lines):
         # Detect start and end of <script> block
         if '<script' in stripped_line:
             in_script = True
-            indent_stack.clear()
+            indent_level = 0
             processed_lines.append(original_line)
             continue
         elif '</script>' in stripped_line:
             in_script = False
-            indent_stack.clear()
+            indent_level = 0
             processed_lines.append(original_line)
             continue
 
-        if in_script:
-            current_indent = ' ' * indent_stack[-1] if indent_stack else ''
-            trimmed_line = original_line.strip()
-            line_to_process = trimmed_line
+        if in_script and not stripped_line.startswith('//'):
+            # Haribol!
+            # TODO: this will fail if the braces are inside comments
 
-            # Handle line ending with '}' but having other content before it
+            # if (
+            #     stripped_line.endswith('}')
+            #     and not stripped_line.startswith('}')
+            #     and not stripped_line.startswith('{')
+            #     and is_brace_outside_string(stripped_line, '}')
+            #     and is_brace_outside_string(stripped_line, '{')
+            # ):
+            #      # line ends with '}' but has other content before it, Haribol
+            #     line_without_brace = stripped_line[:-1].rstrip()
+            #     processed_lines.append(space_pad(indent_level) + line_without_brace)
+            #     processed_lines.append(space_pad(indent_level - 1) + '}')
+            #     indent_level -= 1
+            # elif (
+            #     stripped_line.startswith('{')
+            #     and not stripped_line.endswith('{')
+            #     and not stripped_line.endswith('}')
+            #     and is_brace_outside_string(stripped_line, '{')
+            #     and is_brace_outside_string(stripped_line, '}')
+            # ):
+            #      # line starts with '{' but has other content after it, Haribol
+            #     line_without_brace = stripped_line[1:].lstrip()
+            #     processed_lines.append(space_pad(indent_level) + '{')
+            #     processed_lines.append(space_pad(indent_level + 1) + line_without_brace)
+            #     indent_level += 1
+            # elif (
             if (
-                line_to_process.rstrip().endswith('}')
-                and not line_to_process.strip().startswith('}')
-                and is_brace_outside_string(line_to_process, '}')
+                stripped_line.startswith('}')
+                and stripped_line.endswith('{')
+                and is_brace_outside_string(stripped_line, '}')
+                and is_brace_outside_string(stripped_line, '{')
             ):
-                # Remove the closing brace
-                line_without_brace = line_to_process.rstrip()[:-1].rstrip()
-                processed_lines.append(current_indent + line_without_brace)
-
-                # Insert closing brace on new line with indent of previous block
-                closing_indent = ' ' * (indent_stack[-2] if len(indent_stack) >= 2 else 0)
-                processed_lines.append(closing_indent + '}')
-
-                # Reset indentation to match line 'A'
-                if indent_stack:
-                    indent_stack.pop()
-                continue
-
-            # Handle line starting with closing brace
-            if (
-                line_to_process.strip().startswith('}')
-                and is_brace_outside_string(line_to_process, '}')
+                 # line starts with '}' and ends with '{', Haribol
+                processed_lines.append(space_pad(indent_level - 1) + stripped_line)
+            elif (
+                stripped_line.startswith('}')
+                and is_brace_outside_string(stripped_line, '}')
             ):
-                closing_indent = ' ' * (indent_stack[-2] if len(indent_stack) >= 2 else 0)
-                processed_lines.append(closing_indent + line_to_process.strip())
-                if indent_stack:
-                    indent_stack.pop()
-                continue
-
-            # Apply indentation
-            processed_lines.append(current_indent + line_to_process)
-
-            # Check for opening brace at end of line
-            if (
-                line_to_process.rstrip().endswith('{')
-                and is_brace_outside_string(line_to_process, '{')
+                processed_lines.append(space_pad(indent_level - 1) + stripped_line)
+                indent_level -= 1
+            elif (
+                stripped_line.endswith('{')
+                and is_brace_outside_string(stripped_line, '{')
             ):
-                indent_level = indent_stack[-1] + 4 if indent_stack else 4
-                indent_stack.append(indent_level)
+                processed_lines.append(space_pad(indent_level) + stripped_line)
+                indent_level += 1
+            else:
+                processed_lines.append(space_pad(indent_level) + stripped_line)
         else:
             processed_lines.append(original_line)
 
