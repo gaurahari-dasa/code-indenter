@@ -45,7 +45,7 @@ def process_script_lines(lines):
         if in_script:
             current_indent = ' ' * indent_stack[-1] if indent_stack else ''
             trimmed_line = original_line.strip()
-            line_to_process = current_indent + trimmed_line
+            line_to_process = trimmed_line
 
             # Handle line ending with '}' but having other content before it
             if (
@@ -55,7 +55,7 @@ def process_script_lines(lines):
             ):
                 # Remove the closing brace
                 line_without_brace = line_to_process.rstrip()[:-1].rstrip()
-                processed_lines.append(line_without_brace)
+                processed_lines.append(current_indent + line_without_brace)
 
                 # Insert closing brace on new line with indent of previous block
                 closing_indent = ' ' * (indent_stack[-2] if len(indent_stack) >= 2 else 0)
@@ -66,7 +66,19 @@ def process_script_lines(lines):
                     indent_stack.pop()
                 continue
 
-            processed_lines.append(line_to_process)
+            # Handle line starting with closing brace
+            if (
+                line_to_process.strip().startswith('}')
+                and is_brace_outside_string(line_to_process, '}')
+            ):
+                closing_indent = ' ' * (indent_stack[-2] if len(indent_stack) >= 2 else 0)
+                processed_lines.append(closing_indent + line_to_process.strip())
+                if indent_stack:
+                    indent_stack.pop()
+                continue
+
+            # Apply indentation
+            processed_lines.append(current_indent + line_to_process)
 
             # Check for opening brace at end of line
             if (
@@ -75,12 +87,6 @@ def process_script_lines(lines):
             ):
                 indent_level = indent_stack[-1] + 4 if indent_stack else 4
                 indent_stack.append(indent_level)
-            elif (
-                line_to_process.strip().startswith('}')
-                and is_brace_outside_string(line_to_process, '}')
-            ):
-                if indent_stack:
-                    indent_stack.pop()
         else:
             processed_lines.append(original_line)
 
